@@ -4,23 +4,31 @@ ARCADE.register({
   name: '星际猎手',
   icon: '🛸',
   cat: '动作',
-  desc: '敌机从地平线成群压来，用准星逐个点掉，漏过来就掉命。',
+  desc: '敌机从地平线成群压来，每 4 波刷一只会吐光球的 BOSS。',
   tags: ['鼠标', '键盘', '射击'],
-  hint: '鼠标移动准星，点击或空格开火。按住可连发。',
+  hint: '鼠标移动准星，点击或空格开火。光球能打掉，BOSS 核心在正中间。',
   mount(root, api) {
     const W = 640, H = 480;
     const CX = W / 2, HORIZON = 168;
     const { canvas, ctx } = api.canvas(W, H);
 
-    let enemies, mx, my, lives, score, over, cool, acc, phase, holding, dead, spawnAcc, wave;
+    let enemies, mx, my, lives, score, over, cool, acc, phase, holding, dead, spawnAcc, wave, spawnCount, boss, orbs, bossWave, bossCd;
 
     function reset() {
       enemies = [];
       mx = CX; my = HORIZON + 90;
       lives = 3; score = 0; over = false; cool = 0; acc = 0; phase = 0;
-      holding = false; dead = false; spawnAcc = 0; wave = 1;
+      holding = false; dead = false; spawnAcc = 0; wave = 1; spawnCount = 0;
+      boss = null; orbs = []; bossWave = 0; bossCd = 0;
       api.setScore(0);
       api.setStatus('命 3 · 得分 0');
+    }
+
+    function spawnBoss() {
+      boss = { hp: 96, max: 96, ex: 0, z: 3.1, t: 0, hurt: 0 };
+      bossCd = 1600;
+      api.setStatus('⚠ BOSS 出现 · 打它的核心');
+      api.sfx('lose');
     }
 
     function spawn() {
@@ -53,6 +61,42 @@ ARCADE.register({
       if (cool > 0) return;
       cool = 110;
       api.beep(1100, 0.04, 'square', 0.035);
+
+      // 先打掉逼近的光球
+      for (const o of orbs) {
+        if (!o.alive) continue;
+        const p = proj({ ex: o.ex, ey: 0, z: o.z });
+        if (Math.hypot(p.x - mx, p.y - my) < p.r + 12) {
+          o.alive = false;
+          score += 10;
+          api.setScore(score);
+          api.sfx('click');
+          return;
+        }
+      }
+
+      // BOSS 优先
+      if (boss) {
+        const p = proj({ ex: boss.ex, ey: 0, z: boss.z });
+        if (Math.hypot(p.x - mx, p.y - my) < p.r * 1.2) {
+          boss.hp -= 3.4;
+          boss.hurt = 130;
+          score += 5;
+          api.setScore(score);
+          api.sfx('hit');
+          if (boss.hp <= 0) {
+            boss = null;
+            orbs = [];
+            score += 1500;
+            api.setScore(score);
+            api.commit(score);
+            api.sfx('win');
+            wave++;
+            api.setStatus('BOSS 击破 +1500 · 第 ' + wave + ' 波');
+          }
+          return;
+        }
+      }
       let best = null, bestZ = 999;
       for (const e of enemies) {
         if (!e.alive) continue;
@@ -79,11 +123,54 @@ ARCADE.register({
 
       spawnAcc += dt;
       const interval = Math.max(340, 980 - wave * 45);
-      if (spawnAcc > interval) {
+
+      // 每 4 波来一次 BOSS，BOSS 在场时不再刷普通敌机
+      if (!boss && wave % 4 === 0 && bossWave !== wave) {
+        bossWave = wave;
+        spawnBoss();
+      }
+
+      if (!boss && spawnAcc > interval) {
         spawnAcc = 0;
         spawn();
-        if (Math.random() < 0.16) wave++;
+        spawnCount++;
+        if (spawnCount % 6 === 0) wave++;
+      } else if (boss) {
+        spawnAcc = 0;
       }
+
+      // BOSS 行为
+      if (boss) {
+        boss.t += dt;
+        boss.ex = Math.sin(boss.t / 900) * 1.5;
+        boss.z = 3.0 + Math.sin(boss.t / 480) * 0.22;
+        if (boss.hurt > 0) boss.hurt = Math.max(0, boss.hurt - dt);
+        bossCd -= dt;
+        if (bossCd <= 0) {
+          bossCd = Math.max(720, 1500 - wave * 40);
+          orbs.push({ ex: boss.ex + (Math.random() * 2 - 1) * 1.1, z: 9, vz: 4.6, alive: true });
+          api.sfx('flag');
+        }
+      }
+
+      // 光球推进
+      for (const o of orbs) {
+        if (!o.alive) continue;
+        o.z -= o.vz / 60 * f;
+        if (o.z <= 0.9) {
+          o.alive = false;
+          lives--;
+          api.sfx('hit');
+          if (lives <= 0) {
+            over = true;
+            dead = true;
+            api.setStatus('防线失守 · 得分 ' + score);
+            api.sfx('lose');
+            return;
+          }
+        }
+      }
+      orbs = orbs.filter(o => o.alive && o.z > 0.5);
 
       for (const e of enemies) {
         if (!e.alive) continue;
@@ -107,7 +194,7 @@ ARCADE.register({
       acc += dt;
       if (acc > 220) {
         acc = 0;
-        api.setStatus('命 ' + Math.max(lives, 0) + ' · 得分 ' + score + ' · 第 ' + wave + ' 波');
+        api.setStatus('命 ' + Math.max(lives, 0) + ' · 得分 ' + score + ' · 第 ' + wave + ' 波' + (boss ? ' · BOSS ' + Math.ceil(Math.max(0, boss.hp) / boss.max * 100) + '%' : ''));
       }
     }
 
@@ -190,6 +277,72 @@ ARCADE.register({
       // 敌机，远到近
       const list = enemies.filter(e => e.alive).sort((a, b) => b.z - a.z);
       for (const e of list) drawShip(e, proj(e));
+
+      // 光球
+      for (const o of orbs) {
+        if (!o.alive) continue;
+        const p = proj({ ex: o.ex, ey: 0, z: o.z });
+        if (p.y < HORIZON - 60 || p.y > H + 80) continue;
+        const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r * 1.7);
+        g.addColorStop(0, 'rgba(233,213,255,1)');
+        g.addColorStop(0.45, 'rgba(167,139,250,.9)');
+        g.addColorStop(1, 'rgba(139,92,246,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // BOSS
+      if (boss) {
+        const p = proj({ ex: boss.ex, ey: 0, z: boss.z });
+        const s = p.r * 4.6;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.shadowColor = '#8b5cf6';
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = boss.hurt > 0 ? '#f8fafc' : '#7c3aed';
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 0.62);
+        ctx.lineTo(s * 0.95, -s * 0.12);
+        ctx.lineTo(s * 0.62, s * 0.55);
+        ctx.lineTo(0, s * 0.32);
+        ctx.lineTo(-s * 0.62, s * 0.55);
+        ctx.lineTo(-s * 0.95, -s * 0.12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = boss.hurt > 0 ? '#fda4af' : '#f472b6';
+        const pulse = 1 + Math.sin(performance.now() / 180) * 0.12;
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.3 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fdf2f8';
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // BOSS 血条
+        const bw = 380, bx = CX - bw / 2, by = 20, bh = 12;
+        ctx.fillStyle = 'rgba(4,8,16,.72)';
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.strokeStyle = 'rgba(244,114,182,.55)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx - 0.5, by - 0.5, bw + 1, bh + 1);
+        ctx.fillStyle = 'rgba(255,255,255,.1)';
+        ctx.fillRect(bx, by, bw, bh);
+        const hpFrac = Math.max(0, boss.hp / boss.max);
+        const hg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+        hg.addColorStop(0, '#f472b6');
+        hg.addColorStop(1, '#fb7185');
+        ctx.fillStyle = hg;
+        ctx.fillRect(bx, by, bw * hpFrac, bh);
+        ctx.fillStyle = '#f9a8d4';
+        ctx.font = 'bold 11px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('BOSS', CX, by - 6);
+      }
 
       // 准星
       ctx.strokeStyle = 'rgba(103,232,249,.9)';

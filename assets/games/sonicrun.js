@@ -1,68 +1,92 @@
-/* 极速冲刺 —— 高速横版跑酷（致敬 16 位机时代的蓝色刺猬，角色与美术均为原创绘制） */
+/* 极速冲刺 —— 高速横版跑酷（连续斜面版；角色与美术为原创绘制） */
 ARCADE.register({
   id: 'sonicrun',
   name: '极速冲刺',
   icon: '💠',
   cat: '动作',
-  desc: '自动向前狂奔，跳过断崖与尖刺，踩掉机器人，一路吃金环。',
+  desc: '自动向前狂奔，冲上陡坡、越过断崖、踩掉机器人，一路吃金环。',
   tags: ['键盘', '触屏', '跑酷'],
-  hint: '空格 / ↑ 起跳，↓ 缩身加速。踩敌人、吃金环，掉坑或撞刺会掉一条命。',
+  hint: '空格 / ↑ 起跳，↓ 缩身加速。坡道又陡又滑，提前起跳。',
   mount(root, api) {
     const W = 760, H = 380;
     const { canvas, ctx } = api.canvas(W, H);
 
     const GROUND_Y = 300;
-    const GRAV = 1900;
-    const JUMP = -640;
+    const GRAV = 2100;
+    const JUMP = -700;
     const PLAYER_SCREEN_X = 170;
     const R = 15;
+    const TOP_LIMIT = 150;
+    const BOT_LIMIT = 336;
 
-    let worldX, speed, px, py, vy, onGround, segs, rings, spikes, foes, lives, score, ringCount, acc, dead, genX, roll;
+    let worldX, speed, py, vy, onGround, slopeAngle, segs, rings, spikes, foes,
+        lives, score, ringCount, acc, dead, genX, roll, lastGroundY, invuln;
+
+    function surfY(seg, x) {
+      const t = (x - seg.x0) / (seg.x1 - seg.x0);
+      return seg.y0 + (seg.y1 - seg.y0) * Math.max(0, Math.min(1, t));
+    }
 
     function genUntil(x) {
       while (genX < x) {
         const last = segs[segs.length - 1];
-        const gap = Math.random() < 0.55 ? Math.floor(40 + Math.random() * 90) : 0;
-        const width = Math.floor(380 + Math.random() * 420);
-        const y = Math.max(232, Math.min(318, (last ? last.y : GROUND_Y) + Math.floor((Math.random() - 0.5) * 110)));
-        const seg = { x0: genX + gap, x1: genX + gap + width, y: y };
+        const gap = Math.random() < 0.42 ? 34 + Math.random() * 86 : 0;
+        const width = 340 + Math.random() * 400;
+        const startY = last ? last.y1 : GROUND_Y;
+
+        // 更陡：常规坡度 ±170，25% 概率出现 ±260 的陡坡
+        let delta = (Math.random() * 2 - 1) * 170;
+        if (Math.random() < 0.25) delta *= 1.55;
+        let endY = Math.max(TOP_LIMIT, Math.min(BOT_LIMIT, startY + delta));
+        // 落差不足时给个小起伏，避免全程平坦
+        if (Math.abs(endY - startY) < 40) endY = Math.max(TOP_LIMIT, Math.min(BOT_LIMIT, startY + (endY > startY ? 70 : -70)));
+
+        const seg = { x0: genX + gap, x1: genX + gap + width, y0: startY, y1: endY };
         segs.push(seg);
 
-        // 金环：贴着地面一段弧线
+        // 金环：沿斜面起伏排布
         const n = 3 + Math.floor(Math.random() * 4);
         for (let i = 0; i < n; i++) {
-          rings.push({ x: seg.x0 + 90 + i * 46, y: seg.y - 62 - Math.sin(i / n * Math.PI) * 46, got: false });
+          const rx = seg.x0 + 90 + i * 46;
+          rings.push({ x: rx, y: surfY(seg, rx) - 34 - Math.sin((i / n) * Math.PI) * 40, got: false });
         }
+
         // 尖刺
-        if (Math.random() < 0.5 && width > 460) {
-          spikes.push({ x: seg.x0 + width * 0.55, y: seg.y, w: 42 });
+        if (Math.random() < 0.52 && width > 430) {
+          const sx = seg.x0 + width * 0.56;
+          spikes.push({ x: sx, y: surfY(seg, sx), w: 42 });
         }
+
         // 敌人
-        if (Math.random() < 0.62 && width > 420) {
-          foes.push({ x: seg.x0 + width * 0.72, y: seg.y, alive: true, dir: -1 });
+        if (Math.random() < 0.6 && width > 400) {
+          const fx = seg.x0 + width * 0.74;
+          foes.push({ x: fx, y: surfY(seg, fx), alive: true, dir: -1 });
         }
+
         genX = seg.x1;
       }
     }
 
     function respawn() {
-      // 找当前位置之后最近的落脚点
       const wx = worldX + PLAYER_SCREEN_X;
-      const seg = segs.find(s => s.x1 > wx + 30) || segs[segs.length - 1];
-      worldX = Math.max(0, seg.x0 + 60 - PLAYER_SCREEN_X);
-      py = seg.y - R;
+      const seg = segs.find(s => s.x1 > wx + 40) || segs[segs.length - 1];
+      worldX = Math.max(0, seg.x0 + 70 - PLAYER_SCREEN_X);
+      const sy = surfY(seg, seg.x0 + 70);
+      py = sy - R;
       vy = 0;
       onGround = true;
       speed = 300;
+      invuln = 1200;
+      api.setStatus('金环 ' + ringCount + ' · 命 ' + lives + ' · 复位');
     }
 
     function reset() {
-      worldX = 0; speed = 300; px = PLAYER_SCREEN_X; py = GROUND_Y - R; vy = 0; onGround = true;
-      segs = [{ x0: -200, x1: 1100, y: GROUND_Y }];
-      genX = 1100;
+      worldX = 0; speed = 300; py = GROUND_Y - R; vy = 0; onGround = true; slopeAngle = 0;
+      segs = [{ x0: -300, x1: 1200, y0: GROUND_Y, y1: GROUND_Y }];
+      genX = 1200;
       rings = []; spikes = []; foes = [];
-      lives = 3; score = 0; ringCount = 0; acc = 0; dead = false; roll = false;
-      genUntil(3200);
+      lives = 3; score = 0; ringCount = 0; acc = 0; dead = false; roll = false; invuln = 0;
+      genUntil(3400);
       api.setScore(0);
       api.setStatus('金环 0 · 命 3');
     }
@@ -73,48 +97,67 @@ ARCADE.register({
       ringCount = 0;
       if (lives <= 0) {
         dead = true;
-        api.setStatus('游戏结束 · 得分 ' + score);
+        api.setStatus('游戏结束 · 得分 ' + score + ' · 距离 ' + Math.floor(worldX / 10) + ' m');
         api.sfx('lose');
       } else {
         respawn();
-        api.setStatus('金环 0 · 命 ' + lives + '（掉环了）');
       }
     }
 
     function update(dt) {
       if (dead) return;
       const f = dt / 1000;
-      speed = Math.min(620, speed + 26 * f);
+      invuln = Math.max(0, invuln - dt);
+      speed = Math.min(660, speed + 30 * f);
       worldX += speed * f;
-      if (roll) worldX += 130 * f;
+      if (roll) worldX += 140 * f;
 
       vy += GRAV * f;
       py += vy * f;
 
       const wx = worldX + PLAYER_SCREEN_X;
 
-      // 落地判定
-      let landed = false;
+      // 找到脚下的斜面
+      let seg = null;
       for (const s of segs) {
-        if (wx + R * 0.5 > s.x0 && wx - R * 0.5 < s.x1) {
-          if (py + R >= s.y && py + R <= s.y + 26 && vy >= 0) {
-            py = s.y - R;
-            vy = 0;
-            if (!onGround) api.sfx('click');
-            onGround = true;
-            landed = true;
-          }
-        }
+        if (wx >= s.x0 && wx <= s.x1) { seg = s; break; }
       }
-      if (!landed) onGround = false;
 
-      if (py - R > H + 40) { loseLife(); return; }
+      if (seg) {
+        const sy = surfY(seg, wx);
+        const slope = Math.atan2(seg.y1 - seg.y0, seg.x1 - seg.x0);
+        // 落地
+        if (py + R >= sy - 2 && py + R <= sy + 40 && vy >= 0) {
+          if (!onGround && vy > 220) api.sfx('click');
+          py = sy - R;
+          vy = 0;
+          onGround = true;
+          slopeAngle = slope;
+        } else if (onGround && py + R > sy - 12 && py + R < sy + 26) {
+          // 沿坡面吸附（上下坡都跟住）
+          py = sy - R;
+          vy = 0;
+          slopeAngle = slope;
+        } else if (vy >= 0 && py + R > sy + 26) {
+          // 高速撞进上坡的坡体：贴着坡面顶上去，避免穿模后坠落
+          py = sy - R;
+          vy = 0;
+          onGround = true;
+          slopeAngle = slope;
+        } else {
+          onGround = false;
+        }
+      } else {
+        onGround = false;
+      }
 
-      genUntil(worldX + 2600);
-      segs = segs.filter(s => s.x1 > worldX - 300);
-      rings = rings.filter(r => r.x > worldX - 200);
-      spikes = spikes.filter(s => s.x > worldX - 200);
-      foes = foes.filter(o => o.x > worldX - 200);
+      if (py - R > H + 60) { loseLife(); return; }
+
+      genUntil(worldX + 2800);
+      segs = segs.filter(s => s.x1 > worldX - 400);
+      rings = rings.filter(r => r.x > worldX - 240);
+      spikes = spikes.filter(s => s.x > worldX - 240);
+      foes = foes.filter(o => o.x > worldX - 240);
 
       // 金环
       for (const r of rings) {
@@ -131,7 +174,8 @@ ARCADE.register({
 
       // 尖刺
       for (const s of spikes) {
-        if (Math.abs(s.x - wx) < 22 + R * 0.4 && py + R > s.y - 16 && py + R < s.y + 18) {
+        if (invuln > 0) break;
+        if (Math.abs(s.x - wx) < 22 + R * 0.4 && py + R > s.y - 18 && py + R < s.y + 20) {
           loseLife();
           return;
         }
@@ -142,14 +186,14 @@ ARCADE.register({
         if (!o.alive) continue;
         o.x += o.dir * 40 * f;
         const dx = Math.abs(o.x - wx), dy = o.y - (py + R);
-        if (dx < 26 && dy > -6 && dy < 26 && vy > 60) {
+        if (dx < 28 && dy > -8 && dy < 28 && vy > 60) {
           o.alive = false;
           score += 50;
           api.setScore(score);
           api.commit(score);
           api.sfx('eat');
-          vy = JUMP * 0.62;
-        } else if (dx < 24 && Math.abs(dy) < 22) {
+          vy = JUMP * 0.6;
+        } else if (dx < 24 && Math.abs(dy) < 24 && invuln <= 0) {
           loseLife();
           return;
         }
@@ -163,51 +207,57 @@ ARCADE.register({
     }
 
     function draw() {
-      // 天空
       const sky = ctx.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, '#0b1a33');
-      sky.addColorStop(0.55, '#123a63');
+      sky.addColorStop(0.5, '#123a63');
       sky.addColorStop(1, '#1b5c7a');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // 远景山脉（视差）
-      ctx.fillStyle = 'rgba(60,120,170,.35)';
-      for (let i = -1; i < 8; i++) {
-        const bx = i * 260 - (worldX * 0.18) % 260;
+      // 远景山脊
+      ctx.fillStyle = 'rgba(60,120,170,.32)';
+      for (let i = -1; i < 9; i++) {
+        const bx = i * 250 - (worldX * 0.16) % 250;
         ctx.beginPath();
-        ctx.moveTo(bx, 250);
-        ctx.lineTo(bx + 120, 120);
-        ctx.lineTo(bx + 250, 250);
+        ctx.moveTo(bx, 260);
+        ctx.lineTo(bx + 118, 110);
+        ctx.lineTo(bx + 244, 260);
         ctx.closePath();
         ctx.fill();
       }
 
-      // 地面块
+      // 地面：连续斜面多边形
       for (const s of segs) {
         const x0 = s.x0 - worldX, x1 = s.x1 - worldX;
-        if (x1 < -40 || x0 > W + 40) continue;
-        const w = x1 - x0;
+        if (x1 < -60 || x0 > W + 60) continue;
+        ctx.beginPath();
+        ctx.moveTo(x0, s.y0);
+        ctx.lineTo(x1, s.y1);
+        ctx.lineTo(x1, H);
+        ctx.lineTo(x0, H);
+        ctx.closePath();
         ctx.fillStyle = '#2f6b3c';
-        ctx.fillRect(x0, s.y, w, H - s.y);
-        ctx.fillStyle = '#57c96b';
-        ctx.fillRect(x0, s.y, w, 8);
-        ctx.fillStyle = 'rgba(0,0,0,.16)';
-        for (let gx = Math.ceil(x0 / 40) * 40; gx < x1; gx += 40) {
-          ctx.fillRect(gx, s.y + 14, 24, 6);
-          ctx.fillRect(gx + 12, s.y + 30, 24, 6);
-        }
+        ctx.fill();
+        // 草皮（沿斜面走一条粗线）
+        ctx.beginPath();
+        ctx.moveTo(x0, s.y0);
+        ctx.lineTo(x1, s.y1);
+        ctx.strokeStyle = '#57c96b';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'butt';
+        ctx.stroke();
       }
 
       // 尖刺
       ctx.fillStyle = '#cfd8e6';
       for (const s of spikes) {
         const sx = s.x - worldX;
+        if (sx < -40 || sx > W + 40) continue;
         for (let i = 0; i < 3; i++) {
           ctx.beginPath();
-          ctx.moveTo(sx + i * 14, s.y);
+          ctx.moveTo(sx + i * 14, s.y + 2);
           ctx.lineTo(sx + i * 14 + 7, s.y - 16);
-          ctx.lineTo(sx + i * 14 + 14, s.y);
+          ctx.lineTo(sx + i * 14 + 14, s.y + 2);
           ctx.closePath();
           ctx.fill();
         }
@@ -218,7 +268,7 @@ ARCADE.register({
         if (r.got) continue;
         const x = r.x - worldX;
         if (x < -20 || x > W + 20) continue;
-        const sq = Math.abs(Math.cos((performance.now() / 240) + r.x * 0.01));
+        const sq = Math.abs(Math.cos(performance.now() / 240 + r.x * 0.01));
         ctx.strokeStyle = '#fbbf24';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -240,11 +290,11 @@ ARCADE.register({
         ctx.beginPath(); ctx.arc(x + 4, o.y - 15, 3, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 玩家
-      const drawX = PLAYER_SCREEN_X;
+      // 玩家（跟随坡度轻微倾斜）
       ctx.save();
-      ctx.translate(drawX, py);
+      ctx.translate(PLAYER_SCREEN_X, py);
       if (roll) ctx.rotate(((performance.now() / 90) % (Math.PI * 2)));
+      else if (onGround) ctx.rotate(Math.max(-0.45, Math.min(0.45, slopeAngle)));
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#0ea5e9';
@@ -253,7 +303,6 @@ ARCADE.register({
       ctx.beginPath(); ctx.arc(5, -5, 5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#0f172a';
       ctx.beginPath(); ctx.arc(7, -5, 2.4, 0, Math.PI * 2); ctx.fill();
-      // 鞋子
       ctx.fillStyle = '#ef4444';
       ctx.beginPath(); ctx.ellipse(6, R - 3, 9, 5, 0.2, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
@@ -296,7 +345,7 @@ ARCADE.register({
     canvas.addEventListener('pointerdown', e => {
       const rect = canvas.getBoundingClientRect();
       const y = (e.clientY - rect.top) / rect.height * H;
-      if (y < H * 0.6) jump(); else { roll = true; }
+      if (y < H * 0.6) jump(); else roll = true;
     });
     canvas.addEventListener('pointerup', () => { roll = false; });
     canvas.addEventListener('pointerleave', () => { roll = false; });

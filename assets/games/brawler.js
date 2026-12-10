@@ -4,15 +4,15 @@ ARCADE.register({
   name: '街头怒火',
   icon: '🥊',
   cat: '动作',
-  desc: '一个人在夜街上硬拼三波打手，左右移动、出拳、被打倒就重来。',
+  desc: '一个人在夜街上硬拼一波波打手，出拳接着出拳就能打出连招。',
   tags: ['键盘', '鼠标', '格斗'],
-  hint: '← → 或 A / D 移动，空格 / J 或点击画面出拳。',
+  hint: '← → 移动，空格 / J 或点击出拳。0.8 秒内连着打是连招，第 3 段是重击。',
   mount(root, api) {
     const W = 760, H = 400;
     const { canvas, ctx } = api.canvas(W, H);
     const GROUND = 340;
 
-    let player, foes, wave, score, over, waveDelay, spawnLeft, acc, sparks;
+    let player, foes, wave, score, over, waveDelay, spawnLeft, acc, sparks, combo, comboT, comboBest, shake;
 
     function newPlayer() {
       return { x: 180, hp: 100, max: 100, face: 1, atk: 0, cd: 0, hurt: 0, walk: 0 };
@@ -46,6 +46,7 @@ ARCADE.register({
       waveDelay = 0;
       acc = 0;
       sparks = [];
+      combo = 0; comboT = 0; comboBest = 0; shake = 0;
       spawnWave(1);
       api.setScore(0);
     }
@@ -53,21 +54,42 @@ ARCADE.register({
     function punch() {
       if (over) { reset(); return; }
       if (player.cd > 0) return;
-      player.cd = 260;
+
+      // 连招：0.8 秒内接着出拳就累计，1-2-3 段循环，第 3 段是终结重击
+      combo = comboT > 0 ? combo + 1 : 1;
+      comboT = 800;
+      comboBest = Math.max(comboBest, combo);
+      const step = ((combo - 1) % 3) + 1;
+      const dmg = step === 3 ? 32 : step === 2 ? 18 : 13;
+      const range = step === 3 ? 94 : 76;
+      const push = step === 3 ? 46 : 16;
+      player.cd = step === 3 ? 380 : 225;
       player.atk = 140;
-      api.sfx('hit');
+      let hitAny = false;
+
+      // 出拳自动对准最近的目标，避免背对贴身敌人互相空挥
+      let near = null, nd = 1e9;
+      for (const f of foes) {
+        if (f.dead) continue;
+        const d = Math.abs(f.x - player.x);
+        if (d < nd) { nd = d; near = f; }
+      }
+      if (near && nd < range) player.face = near.x - player.x >= 0 ? 1 : -1;
+
       for (const f of foes) {
         if (f.dead) continue;
         const dx = f.x - player.x;
         if (Math.sign(dx) === player.face || Math.abs(dx) < 20) {
-          if (Math.abs(dx) < 74) {
-            f.hp -= 14;
-            f.hurt = 160;
-            sparks.push({ x: f.x, y: GROUND - 74, t: 170 });
-            f.x += player.face * 16;
+          if (Math.abs(dx) < range) {
+            f.hp -= dmg;
+            f.hurt = 170;
+            sparks.push({ x: f.x, y: GROUND - 74, t: step === 3 ? 260 : 170, big: step === 3 });
+            f.x += player.face * push;
+            hitAny = true;
+            if (step === 3) { shake = 9; api.sfx('win'); } else { api.sfx('hit'); }
             if (f.hp <= 0) {
               f.dead = true;
-              score += 100;
+              score += 100 + combo * 10;
               api.setScore(score);
               api.commit(score);
               api.sfx('eat');
@@ -75,6 +97,9 @@ ARCADE.register({
           }
         }
       }
+
+      // 空挥不涨连招
+      if (!hitAny) { combo = 0; comboT = 0; }
     }
 
     function update(dt) {
@@ -86,6 +111,11 @@ ARCADE.register({
       player.hurt = Math.max(0, player.hurt - dt);
       sparks.forEach(s => { s.t -= dt; });
       sparks = sparks.filter(s => s.t > 0);
+      if (comboT > 0) {
+        comboT -= dt;
+        if (comboT <= 0) { comboT = 0; combo = 0; }
+      }
+      if (shake > 0) shake = Math.max(0, shake - dt * 0.05);
       player.x = Math.max(40, Math.min(W - 40, player.x));
 
       for (const e of foes) {
@@ -192,6 +222,9 @@ ARCADE.register({
     }
 
     function draw() {
+      ctx.save();
+      if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
       // 夜空
       const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
       sky.addColorStop(0, '#0a0f1f');
@@ -237,10 +270,13 @@ ARCADE.register({
 
       // 命中火花
       for (const s of sparks) {
-        const a = Math.max(0, s.t / 170);
-        ctx.strokeStyle = 'rgba(255,246,200,' + a.toFixed(3) + ')';
-        ctx.lineWidth = 2;
-        const R = 9 + (1 - a) * 17;
+        const maxT = s.big ? 260 : 170;
+        const a = Math.max(0, s.t / maxT);
+        ctx.strokeStyle = s.big
+          ? 'rgba(255,214,120,' + a.toFixed(3) + ')'
+          : 'rgba(255,246,200,' + a.toFixed(3) + ')';
+        ctx.lineWidth = s.big ? 3 : 2;
+        const R = (s.big ? 16 : 9) + (1 - a) * (s.big ? 28 : 17);
         for (let i = 0; i < 6; i++) {
           const ang = (i / 6) * Math.PI * 2;
           ctx.beginPath();
@@ -267,6 +303,22 @@ ARCADE.register({
       ctx.font = 'bold 14px ui-monospace, monospace';
       ctx.fillText('WAVE ' + wave, W - 20, 34);
 
+      // 连招计数
+      if (combo >= 2 && !over) {
+        const pulse = 1 + Math.max(0, comboT - 600) / 600 * 0.22;
+        ctx.save();
+        ctx.translate(W - 22, 66);
+        ctx.scale(pulse, pulse);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = combo >= 6 ? '#f472b6' : combo >= 3 ? '#fbbf24' : '#93c5fd';
+        ctx.font = 'bold 22px ui-monospace, monospace';
+        ctx.fillText(combo + ' HIT', 0, 0);
+        ctx.fillStyle = 'rgba(226,232,240,.55)';
+        ctx.font = '10px system-ui';
+        ctx.fillText('COMBO', 0, 14);
+        ctx.restore();
+      }
+
       if (over) {
         ctx.fillStyle = 'rgba(4,8,16,.76)';
         ctx.fillRect(0, 0, W, H);
@@ -276,8 +328,12 @@ ARCADE.register({
         ctx.fillText('你被放倒了', W / 2, H / 2 - 12);
         ctx.fillStyle = '#8ea0c4';
         ctx.font = '14px system-ui';
-        ctx.fillText('打到第 ' + wave + ' 波 · 得分 ' + score + ' · 回车重开', W / 2, H / 2 + 22);
+        ctx.fillText('打到第 ' + wave + ' 波 · ' + (comboBest >= 2 ? '最高连招 ' + comboBest + ' HIT · ' : '') + '得分 ' + score, W / 2, H / 2 + 22);
+        ctx.fillStyle = '#5b6a88';
+        ctx.font = '12px system-ui';
+        ctx.fillText('回车重开', W / 2, H / 2 + 44);
       }
+      ctx.restore();
     }
 
     function move(dir) {
