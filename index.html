@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>经典游戏厅 · ARCADE VAULT</title>
-<meta name="description" content="十八款经典小游戏在线玩：贪吃蛇、俄罗斯方块、2048、扫雷、打砖块、乒乓、太空射击、记忆翻牌、五子棋、井字棋、数字华容道、打地鼠，另有六款世嘉风格的原创致敬作：极速冲刺、街头怒火、星际猎手、滚球吃香蕉、太空巡逻、像素赛车。纯前端实现，打开即玩。">
+<meta name="description" content="十九款经典小游戏在线玩：贪吃蛇、俄罗斯方块、2048、扫雷、打砖块、乒乓、太空射击、记忆翻牌、五子棋、井字棋、数字华容道、打地鼠，另有六款世嘉风格的原创致敬作：极速冲刺、街头怒火、星际猎手、滚球吃香蕉、太空巡逻、像素赛车；再加一款原创横版跳跃：跳跃闯关。纯前端实现，打开即玩。">
 <meta name="theme-color" content="#070a12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a12'/%3E%3Cpath d='M20 44V24l12 12 12-12v20' stroke='%2322d3ee' stroke-width='6' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/styles.css">
@@ -30,9 +30,9 @@
   <!-- ===== 视图：首页 ===== -->
   <section class="view" id="view-home">
     <div class="hero">
-      <p class="kicker">RETRO MINI GAMES · 18 IN 1</p>
+      <p class="kicker">RETRO MINI GAMES · 19 IN 1</p>
       <h1>经典游戏厅</h1>
-      <p class="lead">十八款小游戏，全部用原生 JavaScript 重写：十二款童年经典，外加六款致敬 16 位机世嘉风格的原创作 —— 高速跑酷、横版格斗、伪 3D 射击、滚球、横版太空射击、像素赛车。键盘、鼠标、触屏都能玩，成绩存在你的浏览器里。</p>
+      <p class="lead">十九款小游戏，全部用原生 JavaScript 重写：十二款童年经典、六款致敬 16 位机世嘉风格的原创作 —— 高速跑酷、横版格斗、伪 3D 射击、滚球、横版太空射击、像素赛车，再加一款原创横版平台跳跃《跳跃闯关》。键盘、鼠标、触屏都能玩，成绩存在你的浏览器里。</p>
       <div class="hero-stats" id="heroStats"></div>
     </div>
 
@@ -52,7 +52,7 @@
   <section class="view hidden" id="view-about">
     <div class="panel">
       <h1>关于这个游戏厅</h1>
-      <p>这里收录的十八款游戏全部是经典玩法的独立实现，代码由本站自己编写，没有打包任何第三方游戏成品、ROM、美术素材或音效文件。</p>
+      <p>这里收录的十九款游戏全部是经典玩法的独立实现，代码由本站自己编写，没有打包任何第三方游戏成品、ROM、美术素材或音效文件。</p>
       <p>每一款都只有最核心的规则：贪吃蛇吃食物变长、俄罗斯方块消行、2048 合并数字、扫雷避开地雷、打砖块清屏、乒乓对拉、太空射击清怪、记忆翻牌配对、五子棋连五、井字棋三连、华容道归位、打地鼠抢分；《极速冲刺》《街头怒火》《星际猎手》《滚球吃香蕉》《太空巡逻》《像素赛车》六款是致敬 16 位机世嘉风格的自制原创作品 —— 高速跑酷、街头清版、伪 3D 轨道射击、倾斜滚球、横版卷轴射击、伪 3D 公路竞速。</p>
       <h2>关于「世嘉风」六款</h2>
       <p>这六款只是玩法类型上的致敬，角色、关卡、美术、代码全部是本站原创绘制与编写，与世嘉（SEGA）及其任何作品没有关联，也没有使用任何世嘉的 ROM、贴图、音乐或商标素材。《索尼克》《战斧》《太空哈利》《超级猴球》《Gradius》《OutRun》等名称与相关角色版权归世嘉公司（或其各自权利人）所有。</p>
@@ -90,7 +90,7 @@
 </main>
 
 <footer class="foot">
-  <span>ARCADE VAULT · 十八款小游戏</span>
+  <span>ARCADE VAULT · 十九款小游戏</span>
   <span class="dot">·</span>
   <span>纯前端实现，无第三方游戏素材</span>
   <span class="dot">·</span>
@@ -116,6 +116,7 @@
 <script src="assets/games/monkeyball.js"></script>
 <script src="assets/games/patrol.js"></script>
 <script src="assets/games/racer.js"></script>
+<script src="assets/games/jumper.js"></script>
 <script>ARCADE.boot();</script>
 </body>
 </html>
