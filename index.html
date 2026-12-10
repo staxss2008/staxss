@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>经典游戏厅 · ARCADE VAULT</title>
+<meta name="description" content="十二款经典小游戏在线玩：贪吃蛇、俄罗斯方块、2048、扫雷、打砖块、乒乓、太空射击、记忆翻牌、五子棋、井字棋、数字华容道、打地鼠。纯前端实现，打开即玩。">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070a12'/%3E%3Cpath d='M20 44V24l12 12 12-12v20' stroke='%2322d3ee' stroke-width='6' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<div class="backdrop" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="#/">
+    <span class="brand-mark">▲</span>
+    <span class="brand-text">ARCADE<em>VAULT</em></span>
+  </a>
+  <nav class="nav">
+    <a href="#/" data-nav="home">游戏厅</a>
+    <a href="#/about" data-nav="about">关于</a>
+    <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="true" title="音效开关">🔊</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ===== 视图：首页 ===== -->
+  <section class="view" id="view-home">
+    <div class="hero">
+      <p class="kicker">RETRO MINI GAMES · 12 IN 1</p>
+      <h1>经典游戏厅</h1>
+      <p class="lead">十二款陪我们长大的小游戏，全部用原生 JavaScript 重写。键盘、鼠标、触屏都能玩，成绩存在你的浏览器里。</p>
+      <div class="hero-stats" id="heroStats"></div>
+    </div>
+
+    <div class="toolbar">
+      <label class="search">
+        <span class="search-icon">⌕</span>
+        <input id="search" type="search" placeholder="搜索游戏" autocomplete="off" aria-label="搜索游戏">
+      </label>
+      <div class="filters" id="filters"></div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="emptyTip" hidden>没有匹配的游戏，换个关键词试试。</p>
+  </section>
+
+  <!-- ===== 视图：关于 ===== -->
+  <section class="view hidden" id="view-about">
+    <div class="panel">
+      <h1>关于这个游戏厅</h1>
+      <p>这里收录的十二款游戏全部是经典玩法的独立实现，代码由本站自己编写，没有打包任何第三方游戏成品、ROM、美术素材或音效文件。</p>
+      <p>每一款都只有最核心的规则：贪吃蛇吃食物变长、俄罗斯方块消行、2048 合并数字、扫雷避开地雷、打砖块清屏、乒乓对拉、太空射击清怪、记忆翻牌配对、五子棋连五、井字棋三连、华容道归位、打地鼠抢分。没有广告，没有内购，没有账号。</p>
+      <h2>操作</h2>
+      <ul>
+        <li><strong>键盘</strong>：方向键 / WASD 控制，空格常用来暂停或发射。</li>
+        <li><strong>鼠标</strong>：扫雷右击插旗，打砖块、乒乓直接移动鼠标。</li>
+        <li><strong>触屏</strong>：动作类游戏会显示虚拟方向键，棋盘类直接点按。</li>
+      </ul>
+      <h2>成绩</h2>
+      <p>最高分只保存在当前浏览器的 localStorage 里，不会上传到任何服务器。换设备或清缓存会清零。</p>
+      <h2>版权</h2>
+      <p>各游戏的经典玩法与名称属于公有领域的游戏类型概念；本站在实现、界面与文案上均为原创。若你认为某处内容侵犯了你的权益，可以通过仓库 issue 联系。</p>
+    </div>
+  </section>
+
+  <!-- ===== 视图：游戏中 ===== -->
+  <section class="view hidden" id="view-play">
+    <div class="playbar">
+      <a class="btn ghost" href="#/">← 返回</a>
+      <div class="playtitle">
+        <h2 id="playTitle">游戏</h2>
+        <span id="playStatus"></span>
+      </div>
+      <div class="scoreboard">
+        <span class="score-item"><em>得分</em><b id="playScore">0</b></span>
+        <span class="score-item"><em>最佳</em><b id="playBest">0</b></span>
+      </div>
+      <button class="btn" id="btnRestart" type="button">重开</button>
+    </div>
+    <div class="stage" id="stage"></div>
+    <p class="hint" id="playHint"></p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span>ARCADE VAULT · 十二款经典小游戏</span>
+  <span class="dot">·</span>
+  <span>纯前端实现，无第三方游戏素材</span>
+  <span class="dot">·</span>
+  <a href="#/about">说明与版权</a>
+</footer>
+
+<script src="assets/app.js"></script>
+<script src="assets/games/snake.js"></script>
+<script src="assets/games/tetris.js"></script>
+<script src="assets/games/g2048.js"></script>
+<script src="assets/games/mines.js"></script>
+<script src="assets/games/breakout.js"></script>
+<script src="assets/games/pong.js"></script>
+<script src="assets/games/shooter.js"></script>
+<script src="assets/games/memory.js"></script>
+<script src="assets/games/gomoku.js"></script>
+<script src="assets/games/tictactoe.js"></script>
+<script src="assets/games/puzzle15.js"></script>
+<script src="assets/games/whack.js"></script>
+<script>ARCADE.boot();</script>
+</body>
+</html>
