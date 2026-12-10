@@ -310,6 +310,11 @@ window.ARCADE = (function () {
         try { st.current.key(e); } catch (err) { console.error(err); }
       }
     });
+    document.addEventListener('keyup', e => {
+      if (st.current && st.current.keyup) {
+        try { st.current.keyup(e); } catch (err) { console.error(err); }
+      }
+    });
 
     // 页面失焦时降低帧负担：回来后重置时间基准，避免 dt 暴涨
     document.addEventListener('visibilitychange', () => { lastT = performance.now(); });
