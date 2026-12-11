@@ -84,7 +84,7 @@
       x: b.x + (team === 'blue' ? 70 : -70) + (Math.random() * 60 - 30),
       y: MAP.lane + (Math.random() * 90 - 45),
       r: ranged ? 11 : 13,
-      hp: ranged ? 110 : 150, maxHp: ranged ? 110 : 150,
+      hp: ranged ? 150 : 205, maxHp: ranged ? 150 : 205,
       dmg: ranged ? 16 : 20, range: ranged ? 210 : 80,
       speed: 105, atkCd: 0, atkMax: ranged ? 1.2 : 1.0, alive: true,
       xp: ranged ? 26 : 32, gold: ranged ? 32 : 38, laneY: MAP.lane
