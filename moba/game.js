@@ -467,6 +467,8 @@
 
     const struct = nearest(g, h, foes.filter(u => u.kind === 'tower' || u.kind === 'ancient'), 900);
     const tanked = struct ? g.units.some(u => u.kind === 'creep' && u.team === h.team && alive(u) && dist(u, struct) < 340) : false;
+    const creepThreat = g.units.filter(u => u.kind === 'creep' && u.team !== h.team && alive(u) && dist(u, h) < 150).length;
+    if (h.hp < h.maxHp * 0.62 && creepThreat >= 3) return norm(base.x - h.x, base.y - h.y);
     if (struct && tanked) {
       if (dist(h, struct) > h.range * 0.85) return norm(struct.x - h.x, struct.y - h.y);
       return { x: 0, y: Math.sin(g.t * 2) * 0.2 };
